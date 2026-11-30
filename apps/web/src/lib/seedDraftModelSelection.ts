@@ -1,5 +1,5 @@
 import type { ScopedProjectRef } from "@t3tools/contracts";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { newThreadDefaults } from "@t3tools/shared/agentPresets";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
@@ -17,8 +17,7 @@ export function seedDraftModelSelection(draftId: DraftId, projectRef: ScopedProj
   const settings = readEnvironment(projectRef.environmentId)?.serverConfig?.settings;
   const providers = readEnvironmentProviders(projectRef.environmentId) ?? [];
   const defaultSelection = settings
-    ? resolveProjectSettings(settings, projectRef.projectId, project ?? undefined).settings
-        .defaultModelSelection
+    ? newThreadDefaults(settings, projectRef.projectId, project ?? undefined).modelSelection
     : (project?.defaultModelSelection ?? null);
   const resolution = resolveNewThreadModelSelection({
     defaultSelection:

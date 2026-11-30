@@ -133,6 +133,7 @@ import {
 import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
 import { projectScriptCwd, resolveProjectScripts } from "@t3tools/shared/projectScripts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { newThreadDefaults } from "@t3tools/shared/agentPresets";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
@@ -852,11 +853,11 @@ export default function ChatView(props: ChatViewProps) {
   }
   const nowMinute = useNowMinute();
   const draftDefaultModelSelection = draftThread
-    ? resolveProjectSettings(
+    ? newThreadDefaults(
         settings,
         fallbackDraftProject?.id ?? null,
         fallbackDraftProject ?? undefined,
-      ).settings.defaultModelSelection
+      ).modelSelection
     : null;
   const draftModelResolution = draftThread
     ? resolveNewThreadModelSelection({
@@ -1073,8 +1074,10 @@ export default function ChatView(props: ChatViewProps) {
   const [, setThreadErrorBannerDismissTick] = useState(0);
   const threadErrorIsServerRuntimeError =
     localServerError === null && visibleThreadError === serverRuntime?.lastError;
-  const defaultRuntimeMode = resolveProjectSettings(settings, activeThread?.projectId ?? null)
-    .settings.defaultRuntimeMode;
+  const defaultRuntimeMode = newThreadDefaults(
+    settings,
+    activeThread?.projectId ?? null,
+  ).runtimeMode;
   const runtimeMode =
     composerRuntimeMode ??
     (isServerThread ? activeThread?.runtimeMode : undefined) ??
@@ -1246,7 +1249,8 @@ export default function ChatView(props: ChatViewProps) {
   const activeProjectDefaultModelSelection =
     !isServerThread && draftFallback
       ? draftFallback.selection
-      : activeProjectSettings.settings.defaultModelSelection;
+      : newThreadDefaults(settings, activeProject?.id ?? null, activeProject ?? undefined)
+          .modelSelection;
   const handleNewThreadInActiveProject = () => {
     startNewThreadForProject(activeProjectRef, handleNewThread);
   };

@@ -76,6 +76,7 @@ import {
   LinkIcon,
   MessageSquareIcon,
   PaletteIcon,
+  BookmarkIcon,
   RotateCcwIcon,
   SettingsIcon,
   MonitorIcon,
@@ -1676,6 +1677,33 @@ function OpenCommandPaletteDialog(props: {
           },
         });
         if (refreshed._tag === "Failure") throw squashAtomCommandFailure(refreshed);
+      },
+    });
+  }
+
+  if (activeThread !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:switch-preset",
+      searchTerms: ["preset", "switch preset", "instructions", "system prompt", "profile"],
+      title: gt("Switch preset"),
+      icon: <BookmarkIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        // The composer's preset menu owns the switch; it shows once a preset exists.
+        window.requestAnimationFrame(() => {
+          const trigger = document.querySelector<HTMLButtonElement>(
+            "[data-composer-preset-picker]",
+          );
+          if (trigger) {
+            trigger.click();
+            return;
+          }
+          toastManager.add({
+            type: "info",
+            title: gt("No presets yet"),
+            description: gt("Add one in Settings → Providers → Presets."),
+          });
+        });
       },
     });
   }

@@ -13,7 +13,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import { resolvePresetInstructions } from "./PresetRuntimePolicy.ts";
-import { defaultPresetIdForProject, withThreadPreset } from "./threadPreset.ts";
+import { defaultPresetIdForProject } from "@t3tools/shared/agentPresets";
+import { withThreadPreset } from "./threadPreset.ts";
 
 const PROJECT_ID = ProjectId.make("project-1");
 const REVIEWER = AgentPresetId.make("reviewer");

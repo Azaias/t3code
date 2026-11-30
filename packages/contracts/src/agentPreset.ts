@@ -54,3 +54,22 @@ export const AgentInstructionCapabilities = Schema.Struct({
   outputStyle: Schema.Boolean,
 });
 export type AgentInstructionCapabilities = typeof AgentInstructionCapabilities.Type;
+
+// Keyed by driver kind so clients can gate the preset editor before any session exists.
+const AGENT_INSTRUCTION_CAPABILITIES_BY_DRIVER: Readonly<
+  Record<string, AgentInstructionCapabilities>
+> = {
+  claudeAgent: { append: true, replace: true, outputStyle: true },
+  pi: { append: true, replace: true, outputStyle: false },
+  // Append reaches the model only on runtimes that advertise it in their initialize response.
+  antigravity: { append: true, replace: false, outputStyle: false },
+};
+
+export const agentInstructionCapabilitiesForDriver = (
+  driver: string,
+): AgentInstructionCapabilities =>
+  AGENT_INSTRUCTION_CAPABILITIES_BY_DRIVER[driver] ?? {
+    append: false,
+    replace: false,
+    outputStyle: false,
+  };

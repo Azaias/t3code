@@ -65,9 +65,21 @@ export class RuntimePolicyPresetFileError extends Schema.TaggedError<RuntimePoli
 ) {
   override get message(): string {
     return this.path.length === 0
-      ? `Preset "${this.presetName}" reads its instructions from a file, but no file is set. Set one in Settings → Presets.`
-      : `Preset "${this.presetName}" could not read its instructions file ${this.path}. Fix the path in Settings → Presets.`;
+      ? `Preset "${this.presetName}" reads its instructions from a file, but no file is set. Set one in Settings → Providers → Presets.`
+      : `Preset "${this.presetName}" could not read its instructions file ${this.path}. Fix the path in Settings → Providers → Presets.`;
   }
+}
+
+const isRuntimePolicyPresetFileError = Schema.is(RuntimePolicyPresetFileError);
+
+/** A preset file the user must fix, under however many wrappers carried it out of dispatch. */
+export function presetFileErrorIn(error: unknown): RuntimePolicyPresetFileError | undefined {
+  let current = error;
+  for (let depth = 0; depth < 8 && current !== null && typeof current === "object"; depth++) {
+    if (isRuntimePolicyPresetFileError(current)) return current;
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
 }
 
 export const RuntimePolicyV2Error = Schema.Union([

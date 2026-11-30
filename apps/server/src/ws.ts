@@ -2282,6 +2282,7 @@ export const layerWsRpc = (
                           ? {}
                           : { generateTitle: input.generateTitle }),
                         modelSelection: input.modelSelection,
+                        ...(input.presetId === undefined ? {} : { presetId: input.presetId }),
                         runtimeMode: input.runtimeMode,
                         interactionMode: input.interactionMode,
                         workspaceStrategy,

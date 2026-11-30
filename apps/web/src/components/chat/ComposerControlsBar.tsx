@@ -31,6 +31,8 @@ import {
 } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
+import { ComposerPresetPicker } from "./ComposerPresetPicker";
+import type { ComposerThreadTarget } from "../../composerDraftStore";
 
 /**
  * The composer footer controls: the model picker (which also holds effort, speed and
@@ -42,6 +44,7 @@ const MODEL_TRIGGER_STATES = "data-popup-open:bg-accent data-popup-open:text-for
 
 export function ComposerControlsBar(props: {
   environmentId: EnvironmentId;
+  composerDraftTarget: ComposerThreadTarget;
   workspaceCwd: string | null;
   routeKind: ChatComposerProps["routeKind"];
   routeThreadRef: ChatComposerProps["routeThreadRef"];
@@ -265,6 +268,17 @@ export function ComposerControlsBar(props: {
     </ComposerControl>
   ) : (
     <>
+      <ComposerPresetPicker
+        environmentId={environmentId}
+        composerDraftTarget={props.composerDraftTarget}
+        size={controlSize}
+        disabled={providerCatalogPending || isSendBusy}
+        getModelDisabledReason={(instanceId, model) =>
+          getModelDisabledReason?.(instanceId, model) ?? null
+        }
+        onProviderModelSelect={onProviderModelSelect}
+        onRuntimeModeChange={handleRuntimeModeChange}
+      />
       {composerModelPicker}
 
       <>

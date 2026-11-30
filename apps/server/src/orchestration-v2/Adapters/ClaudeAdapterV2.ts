@@ -146,7 +146,7 @@ import {
   resolveIdleCompaction,
   isDelegatedAppThread,
 } from "@t3tools/contracts";
-import type { AgentInstructions } from "@t3tools/contracts";
+import { type AgentInstructions, agentInstructionCapabilitiesForDriver } from "@t3tools/contracts";
 
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure note filter.
@@ -768,7 +768,7 @@ export const ClaudeProviderCapabilitiesV2 = {
   runtimePolicy: {
     enforcement: "native",
   },
-  instructions: { append: true, replace: true, outputStyle: true },
+  instructions: agentInstructionCapabilitiesForDriver("claudeAgent"),
 } satisfies OrchestrationV2ProviderCapabilities;
 
 const CLAUDE_CODE_PRESET_TOOLS = {

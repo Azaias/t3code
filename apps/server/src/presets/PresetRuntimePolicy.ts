@@ -12,7 +12,7 @@ import {
   RuntimePolicyV2,
 } from "../orchestration-v2/RuntimePolicy.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
-import { presetById } from "./threadPreset.ts";
+import { presetById } from "@t3tools/shared/agentPresets";
 
 export const resolvePresetInstructions = Effect.fn("PresetRuntimePolicy.resolveInstructions")(
   function* (preset: AgentPreset, cwd: string | null) {

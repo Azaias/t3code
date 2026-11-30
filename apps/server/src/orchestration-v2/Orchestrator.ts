@@ -213,8 +213,13 @@ import { makeInterruptResultTurnItem } from "./runInterruptResult.ts";
 import { ProviderSessionManagerV2 } from "./ProviderSessionManager.ts";
 import { ProviderSwitchServiceV2 } from "./ProviderSwitchService.ts";
 import { isAutomaticCompletionRun, queuedRunsInDeliveryOrder } from "./QueuedRunOrder.ts";
-import { isRuntimePolicyAboveCeilingError, RuntimePolicyV2 } from "./RuntimePolicy.ts";
-import { defaultPresetIdForProject, withThreadPreset } from "../presets/threadPreset.ts";
+import {
+  isRuntimePolicyAboveCeilingError,
+  presetFileErrorIn,
+  RuntimePolicyV2,
+} from "./RuntimePolicy.ts";
+import { defaultPresetIdForProject } from "@t3tools/shared/agentPresets";
+import { withThreadPreset } from "../presets/threadPreset.ts";
 import {
   endOrphanedNativeSubagent,
   endRunlessRootTurns,
@@ -248,7 +253,10 @@ export class OrchestratorDispatchError extends Schema.TaggedError<OrchestratorDi
   },
 ) {
   override get message(): string {
-    return `Failed to dispatch orchestration command ${this.commandType} (${this.commandId}).`;
+    return (
+      presetFileErrorIn(this.cause)?.message ??
+      `Failed to dispatch orchestration command ${this.commandType} (${this.commandId}).`
+    );
   }
 }
 
