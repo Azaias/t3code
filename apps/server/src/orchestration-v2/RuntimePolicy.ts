@@ -54,9 +54,26 @@ export class RuntimePolicyAboveCeilingError extends Schema.TaggedError<RuntimePo
 
 export const isRuntimePolicyAboveCeilingError = Schema.is(RuntimePolicyAboveCeilingError);
 
+/** A thread's preset reads its instructions from a file that is missing or unreadable. */
+export class RuntimePolicyPresetFileError extends Schema.TaggedError<RuntimePolicyPresetFileError>()(
+  "RuntimePolicyPresetFileError",
+  {
+    presetName: Schema.String,
+    path: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return this.path.length === 0
+      ? `Preset "${this.presetName}" reads its instructions from a file, but no file is set. Set one in Settings → Presets.`
+      : `Preset "${this.presetName}" could not read its instructions file ${this.path}. Fix the path in Settings → Presets.`;
+  }
+}
+
 export const RuntimePolicyV2Error = Schema.Union([
   RuntimePolicyResolveError,
   RuntimePolicyAboveCeilingError,
+  RuntimePolicyPresetFileError,
 ]);
 export type RuntimePolicyV2Error = typeof RuntimePolicyV2Error.Type;
 

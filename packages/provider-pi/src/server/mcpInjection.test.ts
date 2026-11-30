@@ -206,3 +206,35 @@ describe("materializePiT3McpExtension", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
+
+describe("buildPiRpcLaunch preset instructions", () => {
+  const launchInput = {
+    launchArgs: ["--append-system-prompt", "Account note."],
+    environment: {},
+    mcpSession: undefined,
+    extensionPath: undefined,
+  } as const;
+
+  it("appends after the account's launch arguments", () => {
+    const launch = buildPiRpcLaunch({
+      ...launchInput,
+      instructions: { mode: "append", text: "Preset note." },
+    });
+    assert.deepEqual(launch.args, [
+      "--mode",
+      "rpc",
+      "--append-system-prompt",
+      "Account note.",
+      "--append-system-prompt",
+      "Preset note.",
+    ]);
+  });
+
+  it("replaces Pi's system prompt", () => {
+    const launch = buildPiRpcLaunch({
+      ...launchInput,
+      instructions: { mode: "replace", text: "You are Zorblax." },
+    });
+    assert.deepEqual(launch.args.slice(-2), ["--system-prompt", "You are Zorblax."]);
+  });
+});

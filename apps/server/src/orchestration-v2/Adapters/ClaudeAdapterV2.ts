@@ -146,6 +146,7 @@ import {
   resolveIdleCompaction,
   isDelegatedAppThread,
 } from "@t3tools/contracts";
+import type { AgentInstructions } from "@t3tools/contracts";
 
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure note filter.
@@ -767,6 +768,7 @@ export const ClaudeProviderCapabilitiesV2 = {
   runtimePolicy: {
     enforcement: "native",
   },
+  instructions: { append: true, replace: true, outputStyle: true },
 } satisfies OrchestrationV2ProviderCapabilities;
 
 const CLAUDE_CODE_PRESET_TOOLS = {
@@ -2636,6 +2638,8 @@ export function makeClaudeQueryOptions(input: {
   readonly appendSystemPromptFileText?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
+  readonly instructions?: AgentInstructions;
+  readonly outputStyle?: string;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
   const {
@@ -2727,6 +2731,10 @@ export function makeClaudeQueryOptions(input: {
         } as ClaudeSdkSettings);
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
   const agentFeedback = input.mcpServers === undefined ? "off" : (input.agentFeedback ?? "off");
+  const styledQuerySettings =
+    input.outputStyle === undefined || typeof effectiveQuerySettings === "string"
+      ? effectiveQuerySettings
+      : ({ ...effectiveQuerySettings, outputStyle: input.outputStyle } as ClaudeSdkSettings);
   const options: ClaudeAgentSdkQueryOptions = {
     model: compiledSelection.apiModelId,
     // T3 names threads; a supplied title skips Claude's redundant naming request.
@@ -2756,16 +2764,16 @@ export function makeClaudeQueryOptions(input: {
       ? {
           thinking: { type: "adaptive" as const, display: "summarized" as const },
           settings:
-            typeof effectiveQuerySettings === "string"
-              ? effectiveQuerySettings
+            typeof styledQuerySettings === "string"
+              ? styledQuerySettings
               : {
-                  ...effectiveQuerySettings,
+                  ...styledQuerySettings,
                   showThinkingSummaries: true,
                 },
         }
-      : effectiveQuerySettings === undefined
+      : styledQuerySettings === undefined
         ? {}
-        : { settings: effectiveQuerySettings }),
+        : { settings: styledQuerySettings }),
     ...(input.onUserDialog === undefined ? {} : { onUserDialog: input.onUserDialog }),
     ...(input.onElicitation === undefined ? {} : { onElicitation: input.onElicitation }),
     ...(input.supportedDialogKinds === undefined
@@ -2776,7 +2784,7 @@ export function makeClaudeQueryOptions(input: {
       : {}),
     ...(input.environment === undefined ? {} : { env: input.environment }),
     ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
-    systemPrompt: {
+    systemPrompt: withPresetReplacement(input.instructions, {
       type: "preset" as const,
       preset: "claude_code" as const,
       append: [
@@ -2794,8 +2802,9 @@ export function makeClaudeQueryOptions(input: {
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
                 : "")),
         ...launchAppendSystemPrompt,
+        ...(input.instructions?.mode === "append" ? [input.instructions.text] : []),
       ].join("\n\n"),
-    },
+    }),
     ...(deviceInstructions || input.onStop !== undefined
       ? {
           hooks: {
@@ -2820,6 +2829,14 @@ export function makeClaudeQueryOptions(input: {
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
   return input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+}
+
+/** Replace swaps Claude Code's base prompt; T3's block still follows, or T3's tools go unexplained. */
+function withPresetReplacement(
+  instructions: AgentInstructions | undefined,
+  preset: { readonly type: "preset"; readonly preset: "claude_code"; readonly append: string },
+) {
+  return instructions?.mode === "replace" ? `${instructions.text}\n\n${preset.append}` : preset;
 }
 
 /**
@@ -14543,6 +14560,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
+            ...(turnInput.runtimePolicy.instructions === undefined
+              ? {}
+              : { instructions: turnInput.runtimePolicy.instructions }),
+            ...(turnInput.runtimePolicy.outputStyle === undefined
+              ? {}
+              : { outputStyle: turnInput.runtimePolicy.outputStyle }),
           });
           const resolvedTurnCwd = yield* fileSystem
             .realPath(turnInput.runtimePolicy.cwd ?? ".")

@@ -214,6 +214,7 @@ import { ProviderSessionManagerV2 } from "./ProviderSessionManager.ts";
 import { ProviderSwitchServiceV2 } from "./ProviderSwitchService.ts";
 import { isAutomaticCompletionRun, queuedRunsInDeliveryOrder } from "./QueuedRunOrder.ts";
 import { isRuntimePolicyAboveCeilingError, RuntimePolicyV2 } from "./RuntimePolicy.ts";
+import { defaultPresetIdForProject, withThreadPreset } from "../presets/threadPreset.ts";
 import {
   endOrphanedNativeSubagent,
   endRunlessRootTurns,
@@ -4238,7 +4239,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
+    const presetId =
+      command.presetId === undefined
+        ? yield* serverSettings.getSettings.pipe(
+            Effect.map((settings) => defaultPresetIdForProject(settings, command.projectId)),
+            Effect.orElseSucceed(() => undefined),
+          )
+        : (command.presetId ?? undefined);
     const thread: OrchestrationV2AppThread = {
+      ...(presetId === undefined ? {} : { presetId }),
       createdBy: command.createdBy,
       creationSource: command.creationSource,
       id: command.threadId,
@@ -5749,6 +5758,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         case "thread.interaction-mode.set":
           return { ...thread, interactionMode: command.interactionMode, updatedAt: now };
         case "thread.model-selection.set":
+          return withThreadPreset(
+            {
+              ...thread,
+              providerInstanceId: command.modelSelection.instanceId,
+              modelSelection: command.modelSelection,
+              updatedAt: now,
+            },
+            command.presetId,
+          );
         case "provider.switch":
           return {
             ...thread,

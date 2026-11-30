@@ -81,6 +81,8 @@ const AntigravityProviderCapabilitiesV2 = {
     ...AcpProviderCapabilitiesV2.subagents,
     supportsSubagents: true,
   },
+  // Append reaches the model only on runtimes that advertise it in their initialize response.
+  instructions: { append: true, replace: false, outputStyle: false },
 } satisfies OrchestrationV2ProviderCapabilities;
 
 /** Thread variables reach the driver here; `makeAntigravityAcpRuntime` never reads them. */
@@ -166,7 +168,11 @@ export function makeAntigravityAcpAdapterFlavor(
           options.makeRuntime({
             ...input,
             clientFileReads: true,
-            sessionSystemPromptAppend: PULL_REQUEST_LINKING_INSTRUCTIONS,
+            // Antigravity cannot replace its prompt, so a replacing preset is appended instead.
+            sessionSystemPromptAppend:
+              input.runtimePolicy.instructions === undefined
+                ? PULL_REQUEST_LINKING_INSTRUCTIONS
+                : `${PULL_REQUEST_LINKING_INSTRUCTIONS}\n\n${input.runtimePolicy.instructions.text}`,
           }),
         )
         .pipe(Effect.provideService(Scope.Scope, scope));

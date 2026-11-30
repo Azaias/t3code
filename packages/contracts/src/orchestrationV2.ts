@@ -53,6 +53,7 @@ import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
+import { AgentInstructionCapabilities, AgentPresetId } from "./agentPreset.ts";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
@@ -489,6 +490,8 @@ export const OrchestrationV2ProviderCapabilities = Schema.Struct({
   runtimePolicy: OrchestrationV2RuntimePolicyCapabilities.pipe(
     Schema.withDecodingDefault(Effect.succeed({ enforcement: "client-boundary" as const })),
   ),
+  /** Preset instructions this provider applies. Absent means none, as on events stored before presets. */
+  instructions: Schema.optional(AgentInstructionCapabilities),
 });
 export type OrchestrationV2ProviderCapabilities = typeof OrchestrationV2ProviderCapabilities.Type;
 
@@ -632,6 +635,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
       }),
     ),
   ),
+  /** The preset whose instructions apply when this thread's provider session starts. */
+  presetId: Schema.optional(AgentPresetId),
   deletedAt: Schema.NullOr(Schema.DateTimeUtc),
 });
 export type OrchestrationV2AppThread = typeof OrchestrationV2AppThread.Type;
@@ -2588,6 +2593,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
     ),
   ),
   lastTitleRegeneration: Schema.optional(Schema.NullOr(OrchestrationV2LastTitleRegeneration)),
+  presetId: Schema.optional(AgentPresetId),
   deletedAt: Schema.NullOr(Schema.DateTimeUtc),
 });
 export type OrchestrationV2ThreadShell = typeof OrchestrationV2ThreadShell.Type;
@@ -3434,6 +3440,8 @@ export const OrchestrationV2Command = Schema.Union([
     title: TrimmedNonEmptyString,
     titleRenamed: Schema.optional(Schema.Boolean),
     modelSelection: ModelSelection,
+    /** Absent: the project's default preset. Null: no preset. */
+    presetId: Schema.optional(Schema.NullOr(AgentPresetId)),
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     branch: Schema.NullOr(GitRefName),
@@ -3711,6 +3719,8 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     modelSelection: ModelSelection,
+    /** Absent keeps the thread's preset; null clears it. */
+    presetId: Schema.optional(Schema.NullOr(AgentPresetId)),
   }),
   Schema.Struct({
     type: Schema.Literal("provider-session.detach"),

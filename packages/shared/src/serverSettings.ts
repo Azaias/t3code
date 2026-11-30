@@ -405,6 +405,7 @@ export function applyServerSettingsPatch(
     // Merged per entry below; its `null` removals must not reach deepMerge.
     usageLimitSources: usageLimitSourcesPatch,
     textGenerators: textGeneratorsPatch,
+    agentPresets: agentPresetsPatch,
     secretProviders: secretProvidersPatch,
     sourceControlHosts: sourceControlHostsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
@@ -626,6 +627,10 @@ export function applyServerSettingsPatch(
     ...(textGeneratorsPatch !== undefined
       ? { textGenerators: mergeSettingsEntries(current.textGenerators, textGeneratorsPatch) }
       : {}),
+    ...(agentPresetsPatch !== undefined
+      ? { agentPresets: mergeSettingsEntries(current.agentPresets, agentPresetsPatch) }
+      : {}),
+    ...(patch.defaultPresetId !== undefined ? { defaultPresetId: patch.defaultPresetId } : {}),
     ...(secretProvidersPatch !== undefined
       ? { secretProviders: mergeSettingsEntries(current.secretProviders, secretProvidersPatch) }
       : {}),

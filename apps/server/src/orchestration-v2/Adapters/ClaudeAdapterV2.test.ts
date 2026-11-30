@@ -28417,3 +28417,50 @@ describe("ClaudeAdapterV2 query message stream", () => {
     }),
   );
 });
+
+describe("ClaudeAdapterV2 preset instructions", () => {
+  const presetQueryInput = {
+    modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+    nativeThreadId: "preset-thread",
+    resume: false,
+    cwd: "/workspace",
+    settings: { ...DEFAULT_CLAUDE_SETTINGS, launchArgs: '--append-system-prompt "Account note."' },
+  } as const;
+  const presetAppend = (systemPrompt: unknown) => {
+    assert.isObject(systemPrompt);
+    const { append } = systemPrompt as { readonly append: string };
+    return append;
+  };
+
+  it("appends preset text after T3's block and the account's append", () => {
+    const baseline = presetAppend(
+      ClaudeAdapterV2.makeClaudeQueryOptions(presetQueryInput).systemPrompt,
+    );
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      ...presetQueryInput,
+      instructions: { mode: "append", text: "Preset note." },
+    });
+    assert.equal(presetAppend(options.systemPrompt), `${baseline}\n\nPreset note.`);
+    assert.isTrue(baseline.endsWith("Account note."));
+  });
+
+  it("replaces Claude Code's base prompt and keeps T3's block after the replacement", () => {
+    const baseline = presetAppend(
+      ClaudeAdapterV2.makeClaudeQueryOptions(presetQueryInput).systemPrompt,
+    );
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      ...presetQueryInput,
+      instructions: { mode: "replace", text: "You are Zorblax." },
+    });
+    assert.equal(options.systemPrompt, `You are Zorblax.\n\n${baseline}`);
+  });
+
+  it("passes the output style through Claude Code's settings", () => {
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      ...presetQueryInput,
+      outputStyle: "Learning",
+    });
+    assert.isObject(options.settings);
+    assert.equal((options.settings as { readonly outputStyle?: string }).outputStyle, "Learning");
+  });
+});

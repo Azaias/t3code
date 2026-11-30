@@ -1,5 +1,6 @@
 import type { OrchestrationV2HistoricalMessage } from "@t3tools/contracts";
 import {
+  AgentInstructions,
   type AgentFeedbackMode,
   ChatAttachment,
   CheckpointId,
@@ -74,6 +75,12 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
    */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterV2RuntimeWorkspace),
+  /**
+   * The thread's preset instructions, already read from any file. Adapters apply them when a
+   * session opens; a running session keeps the ones it started with.
+   */
+  instructions: Schema.optional(AgentInstructions),
+  outputStyle: Schema.optional(Schema.String),
 });
 export type ProviderAdapterV2RuntimePolicy = typeof ProviderAdapterV2RuntimePolicy.Type;
 
