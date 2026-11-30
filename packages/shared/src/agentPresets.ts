@@ -1,4 +1,10 @@
-import type { AgentPreset, AgentPresetId, ProjectId, ServerSettings } from "@t3tools/contracts";
+import type {
+  AgentPreset,
+  AgentPresetId,
+  ProjectId,
+  ServerSettings,
+  ThreadToolOverrides,
+} from "@t3tools/contracts";
 
 import { type LegacyProjectSettingsFields, resolveProjectSettings } from "./projectSettings.ts";
 
@@ -17,6 +23,24 @@ export const defaultPresetIdForProject = (
 ): AgentPresetId | undefined => {
   const presetId = resolveProjectSettings(settings, projectId).settings.defaultPresetId;
   return presetId !== null && presetById(settings, presetId) !== undefined ? presetId : undefined;
+};
+
+/**
+ * A new thread's tool switches: the preset's, under any the thread was created with. Applied
+ * once at creation, so the thread owns them afterwards and changes them like any other.
+ */
+export const presetThreadToolOverrides = (
+  preset: Pick<AgentPreset, "toolOverrides"> | undefined,
+  own: ThreadToolOverrides | undefined,
+): ThreadToolOverrides | undefined => {
+  const base = preset?.toolOverrides;
+  if (base === undefined) return own;
+  const mcpServers = { ...base.mcpServers, ...own?.mcpServers };
+  const skills = { ...base.skills, ...own?.skills };
+  return {
+    ...(Object.keys(mcpServers).length === 0 ? {} : { mcpServers }),
+    ...(Object.keys(skills).length === 0 ? {} : { skills }),
+  };
 };
 
 /** Presets in name order, for pickers. */

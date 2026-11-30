@@ -8,6 +8,7 @@ import {
   type ModelSelection,
   type RuntimeMode,
   type ServerProvider,
+  type ThreadToolOverrides,
 } from "@t3tools/contracts";
 import { sortedPresets } from "@t3tools/shared/agentPresets";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
@@ -17,6 +18,8 @@ import { useState } from "react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
+import { useEnvironmentQuery } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
 import { type ProviderInstanceEntry, providerInstanceEntriesFor } from "../../providerInstances";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
@@ -101,6 +104,11 @@ export function PresetsSettings({
             ? gt("Replaces the system prompt")
             : gt("Appends instructions"),
       preset.outputStyle ? gt("Style: {style}", { style: preset.outputStyle }) : null,
+      toolSwitchCount(preset.toolOverrides) > 0
+        ? gt("{count, plural, one {{count} tool switch} other {{count} tool switches}}", {
+            count: toolSwitchCount(preset.toolOverrides),
+          })
+        : null,
     ];
     return parts.filter(Boolean).join(" · ");
   };
@@ -295,7 +303,7 @@ function PresetEditorDialog({
   };
 
   const save = () => {
-    const { outputStyle, icon, runtimeMode, ...rest } = preset;
+    const { outputStyle, icon, runtimeMode, toolOverrides, ...rest } = preset;
     const trimmedStyle = outputStyle?.trim() ?? "";
     const trimmedIcon = icon?.trim() ?? "";
     onSave({
@@ -304,6 +312,7 @@ function PresetEditorDialog({
       ...(trimmedIcon.length === 0 ? {} : { icon: trimmedIcon }),
       ...(runtimeMode === undefined ? {} : { runtimeMode }),
       ...(trimmedStyle.length === 0 ? {} : { outputStyle: trimmedStyle }),
+      ...(toolSwitchCount(toolOverrides) === 0 ? {} : { toolOverrides }),
     });
   };
 
@@ -542,6 +551,14 @@ function PresetEditorDialog({
                   : gt("Only Claude has output styles.")}
               </p>
             </div>
+            <PresetToolSwitches
+              environmentId={environmentId}
+              value={preset.toolOverrides}
+              onChange={(toolOverrides) => {
+                const { toolOverrides: _previous, ...rest } = preset;
+                setPreset(toolOverrides === undefined ? rest : { ...rest, toolOverrides });
+              }}
+            />
           </div>
         </DialogPanel>
         <DialogFooter variant="bare">
@@ -554,5 +571,114 @@ function PresetEditorDialog({
         </DialogFooter>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+const toolSwitchCount = (overrides: ThreadToolOverrides | undefined) =>
+  Object.keys(overrides?.mcpServers ?? {}).length + Object.keys(overrides?.skills ?? {}).length;
+
+type ToolSwitch = "inherit" | "on" | "off";
+
+/** MCP servers and skills a thread started on the preset turns on or off. */
+function PresetToolSwitches({
+  environmentId,
+  value,
+  onChange,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly value: ThreadToolOverrides | undefined;
+  readonly onChange: (next: ThreadToolOverrides | undefined) => void;
+}) {
+  const gt = useGT();
+  const tools = useEnvironmentQuery(serverEnvironment.toolsList({ environmentId, input: {} }));
+  const rows = [
+    ...(tools.data?.mcpServers ?? []).map((server) => ({
+      kind: "mcpServers" as const,
+      name: server.name,
+      settingsEnabled: server.settingsEnabled,
+    })),
+    ...(tools.data?.skills ?? []).map((skill) => ({
+      kind: "skills" as const,
+      name: skill.name,
+      settingsEnabled: skill.settingsEnabled,
+    })),
+  ];
+  if (rows.length === 0) return null;
+
+  const set = (kind: "mcpServers" | "skills", name: string, state: ToolSwitch) => {
+    const kept = Object.entries(value?.[kind] ?? {}).filter(([key]) => key !== name);
+    const switches = Object.fromEntries(
+      state === "inherit" ? kept : [...kept, [name, state === "on"] as const],
+    );
+    const other = kind === "mcpServers" ? "skills" : "mcpServers";
+    const next: ThreadToolOverrides = {
+      ...(Object.keys(switches).length === 0 ? {} : { [kind]: switches }),
+      ...(value?.[other] === undefined ? {} : { [other]: value[other] }),
+    };
+    onChange(toolSwitchCount(next) === 0 ? undefined : next);
+  };
+  const labels: Record<ToolSwitch, string> = {
+    inherit: gt("Follow settings"),
+    on: gt("On", { $context: "tool switch" }),
+    off: gt("Off", { $context: "tool switch" }),
+  };
+
+  return (
+    <div className="grid gap-1.5">
+      <Label>
+        <T>Tools</T>
+      </Label>
+      <p className="text-xs text-muted-foreground">
+        <T>
+          Threads started on this preset begin with these MCP servers and skills on or off. A thread
+          keeps them if you switch presets later.
+        </T>
+      </p>
+      <ul className="grid max-h-56 gap-1 overflow-y-auto">
+        {rows.map((row) => {
+          const own = value?.[row.kind]?.[row.name];
+          const state: ToolSwitch = own === undefined ? "inherit" : own ? "on" : "off";
+          return (
+            <li key={`${row.kind}:${row.name}`} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-sm">
+                {row.name}
+                <span className="ms-1.5 text-xs text-muted-foreground">
+                  {row.kind === "mcpServers"
+                    ? gt("MCP server")
+                    : gt("Skill", { $context: "agent skill" })}
+                </span>
+              </span>
+              <Select
+                value={state}
+                onValueChange={(next) => {
+                  if (next !== null) set(row.kind, row.name, next as ToolSwitch);
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-auto"
+                  aria-label={gt("{name} in threads on this preset", { name: row.name })}
+                >
+                  <SelectValue>
+                    {state === "inherit"
+                      ? row.settingsEnabled
+                        ? gt("Follow settings (on)")
+                        : gt("Follow settings (off)")
+                      : labels[state]}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  {(["inherit", "on", "off"] as const).map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {labels[option]}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

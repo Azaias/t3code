@@ -218,7 +218,11 @@ import {
   presetFileErrorIn,
   RuntimePolicyV2,
 } from "./RuntimePolicy.ts";
-import { defaultPresetIdForProject } from "@t3tools/shared/agentPresets";
+import {
+  defaultPresetIdForProject,
+  presetById,
+  presetThreadToolOverrides,
+} from "@t3tools/shared/agentPresets";
 import { withThreadPreset } from "../presets/threadPreset.ts";
 import {
   endOrphanedNativeSubagent,
@@ -4247,13 +4251,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
+    const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
     const presetId =
       command.presetId === undefined
-        ? yield* serverSettings.getSettings.pipe(
-            Effect.map((settings) => defaultPresetIdForProject(settings, command.projectId)),
-            Effect.orElseSucceed(() => undefined),
-          )
+        ? settings === null
+          ? undefined
+          : defaultPresetIdForProject(settings, command.projectId)
         : (command.presetId ?? undefined);
+    const toolOverrides = presetThreadToolOverrides(
+      settings === null ? undefined : presetById(settings, presetId),
+      command.toolOverrides,
+    );
     const thread: OrchestrationV2AppThread = {
       ...(presetId === undefined ? {} : { presetId }),
       createdBy: command.createdBy,
@@ -4268,7 +4276,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       interactionMode: command.interactionMode,
       branch: command.branch,
       worktreePath: command.worktreePath,
-      ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
+      ...(toolOverrides === undefined ? {} : { toolOverrides }),
       activeProviderThreadId: null,
       pullRequests: [],
       ...(command.linkOrigin === undefined ? {} : { linkOrigin: command.linkOrigin }),

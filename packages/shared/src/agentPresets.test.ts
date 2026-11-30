@@ -7,7 +7,7 @@ import {
   ProviderInstanceId,
 } from "@t3tools/contracts";
 
-import { newThreadDefaults, sortedPresets } from "./agentPresets.ts";
+import { newThreadDefaults, presetThreadToolOverrides, sortedPresets } from "./agentPresets.ts";
 
 const PROJECT_ID = ProjectId.make("project-1");
 const REVIEWER = AgentPresetId.make("reviewer");
@@ -66,5 +66,24 @@ describe("agent presets", () => {
       newThreadDefaults(settings, PROJECT_ID).runtimeMode,
       DEFAULT_SERVER_SETTINGS.defaultRuntimeMode,
     );
+  });
+});
+
+describe("presetThreadToolOverrides", () => {
+  it("starts a thread on the preset's switches, under the thread's own", () => {
+    const merged = presetThreadToolOverrides(
+      { toolOverrides: { mcpServers: { github: false, linear: true }, skills: { pdf: false } } },
+      { mcpServers: { github: true } },
+    );
+    assert.deepEqual(merged, {
+      mcpServers: { github: true, linear: true },
+      skills: { pdf: false },
+    });
+  });
+
+  it("leaves the thread's switches alone without a preset or preset switches", () => {
+    const own = { skills: { pdf: true } };
+    assert.strictEqual(presetThreadToolOverrides(undefined, own), own);
+    assert.strictEqual(presetThreadToolOverrides({}, own), own);
   });
 });

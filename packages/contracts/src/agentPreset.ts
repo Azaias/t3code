@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { ThreadToolOverrides } from "./agentTools.ts";
 import { TrimmedNonEmptyString, TrimmedString } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
@@ -37,6 +38,8 @@ export const AgentPreset = Schema.Struct({
   instructionsFile: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   /** Claude Code output style name, such as "Explanatory" or one from `~/.claude/output-styles`. */
   outputStyle: Schema.optional(TrimmedNonEmptyString),
+  /** MCP server and skill switches a thread created on this preset starts with. */
+  toolOverrides: Schema.optional(ThreadToolOverrides),
 });
 export type AgentPreset = typeof AgentPreset.Type;
 
