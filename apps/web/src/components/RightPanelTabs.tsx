@@ -54,6 +54,7 @@ import {
   ChevronRight,
   FileDiff,
   Files,
+  Gauge,
   Globe2,
   MessagesSquare,
   Plus,
@@ -176,6 +177,8 @@ export interface RightPanelTabsProps {
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  /** Absent outside a server thread. */
+  onAddContext?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -358,6 +361,8 @@ function RightPanelEmptyState(props: {
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  /** Absent outside a server thread. */
+  onAddContext?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -430,6 +435,19 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddContext
+      ? [
+          {
+            label: msg("Context"),
+            description: msg("See what fills this thread's context window."),
+            icon: Gauge,
+            shortcut: "C",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddContext,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -615,6 +633,8 @@ function surfaceTitle(
   switch (surface.kind) {
     case "diff":
       return resolve(msg("Diff"));
+    case "context":
+      return resolve(msg("Context"));
     case "files":
       return resolve(msg("Files"));
     case "file":
@@ -708,6 +728,8 @@ function SurfaceIcon({
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
       return <FileDiff className="size-3 shrink-0" />;
+    case "context":
+      return <Gauge className="size-3 shrink-0" />;
     case "files":
       return <Files className="size-3 shrink-0" />;
     case "file":
@@ -1324,6 +1346,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddContext
+      ? [
+          {
+            label: msg("Context"),
+            icon: Gauge,
+            shortcut: "C",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddContext,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -1830,6 +1864,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
             onAddSideChat={props.onAddSideChat}
+            onAddContext={props.onAddContext}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}

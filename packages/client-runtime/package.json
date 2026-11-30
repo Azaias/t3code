@@ -327,6 +327,10 @@
       "types": "./src/state/peerLinks.ts",
       "default": "./src/state/peerLinks.ts"
     },
+    "./state/context-breakdown": {
+      "types": "./src/state/contextBreakdown.ts",
+      "default": "./src/state/contextBreakdown.ts"
+    },
     "./state/environmentHttpAuth": {
       "types": "./src/state/environmentHttpAuth.ts",
       "default": "./src/state/environmentHttpAuth.ts"
