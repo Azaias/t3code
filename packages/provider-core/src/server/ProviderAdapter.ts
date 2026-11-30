@@ -35,6 +35,7 @@ import {
   RuntimeRequestId,
   RunAttemptId,
   RunId,
+  type ThreadContextBreakdown,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -776,6 +777,12 @@ export type ProviderAdapterV2SubagentOutcome = {
   readonly result: OrchestrationV2Subagent["result"];
 };
 
+/** A provider's own count of what fills one conversation's context. */
+export type ProviderAdapterV2ContextUsage = Pick<
+  ThreadContextBreakdown,
+  "usedTokens" | "maxTokens" | "autoCompactThreshold" | "deferredToolTokens" | "rows"
+>;
+
 export interface ProviderAdapterV2SessionRuntime {
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind;
@@ -803,6 +810,10 @@ export interface ProviderAdapterV2SessionRuntime {
     cwd?: string | null,
   ) => number | undefined;
   readonly canReuseContextUsage?: (previous: ModelSelection, next: ModelSelection) => boolean;
+  /** Absent when the provider reports only a total. Never starts a stopped session. */
+  readonly readContextUsage?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+  }) => Effect.Effect<ProviderAdapterV2ContextUsage, ProviderAdapterV2Error>;
   /**
    * False when the native session no longer holds a cancelled turn's request. Set only by
    * providers that can drop one, so a turn a restart cut off is settled like a Stop.

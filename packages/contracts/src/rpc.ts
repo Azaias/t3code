@@ -8,6 +8,11 @@ import {
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
 import { AgentToolsList, AgentToolsListError, AgentToolsListInput } from "./agentTools.ts";
 import {
+  ThreadContextBreakdown,
+  ThreadContextBreakdownError,
+  ThreadContextBreakdownInput,
+} from "./contextBreakdown.ts";
+import {
   McpAppCallToolInput,
   McpAppCallToolResult,
   McpAppReadResourceInput,
@@ -624,6 +629,7 @@ export const WS_METHODS = {
   threadHandoffStart: "threadHandoff.start",
   threadHandoffCancel: "threadHandoff.cancel",
   threadHandoffAdopt: "threadHandoff.adopt",
+  threadContextBreakdown: "thread.contextBreakdown",
   peerLinksLink: "peerLinks.link",
   peerLinksUnlink: "peerLinks.unlink",
   peerLinksAnswerRequest: "peerLinks.answerRequest",
@@ -1019,6 +1025,12 @@ const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
   payload: Schema.Struct({ threadId: ThreadId }),
   success: Schema.Struct({ options: Schema.Array(ThreadHandoffOption) }),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadContextBreakdownRpc = Rpc.make(WS_METHODS.threadContextBreakdown, {
+  payload: ThreadContextBreakdownInput,
+  success: ThreadContextBreakdown,
+  error: Schema.Union([ThreadContextBreakdownError, EnvironmentAuthorizationError]),
 });
 
 const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
@@ -2638,6 +2650,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadHandoffStartRpc,
   WsThreadHandoffCancelRpc,
   WsThreadHandoffAdoptRpc,
+  WsThreadContextBreakdownRpc,
   WsPeerLinksLinkRpc,
   WsPeerLinksUnlinkRpc,
   WsPeerLinksAnswerRequestRpc,

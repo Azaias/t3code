@@ -63,6 +63,7 @@ import {
   type SpawnedProcess as ClaudeSpawnedProcess,
   type SDKAssistantMessage,
   type SDKAPIRetryMessage,
+  type SDKControlGetContextUsageResponse,
   type SDKMessage,
   type SDKRateLimitInfo,
   type SDKResultMessage,
@@ -239,6 +240,12 @@ import {
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import {
+  claudeContextUsage,
+  claudeSystemPromptTokens,
+  recordClaudeSystemPromptText,
+  type ClaudeSystemPromptTokens,
+} from "../../context/claudeContextUsage.ts";
 import {
   mcpToolPresentation,
   normalizeMcpText,
@@ -848,6 +855,10 @@ export interface ClaudeAgentSdkQuerySession {
   ) => Effect.Effect<boolean, ClaudeAgentSdkQueryRunnerError>;
   readonly mcpServerStatus: Effect.Effect<
     ReadonlyArray<ClaudeMcpServerStatus>,
+    ClaudeAgentSdkQueryRunnerError
+  >;
+  readonly getContextUsage?: Effect.Effect<
+    SDKControlGetContextUsageResponse,
     ClaudeAgentSdkQueryRunnerError
   >;
   readonly readMcpResource: (input: {
@@ -2200,6 +2211,11 @@ export const layerQueryRunner: Layer.Layer<
           try: () => queryRuntime.mcpServerStatus(),
           catch: (cause) => queryRunnerError(cause, "mcpServerStatus"),
         }),
+        // "summary" reuses the last response's usage; "full" calls the token-count API per row.
+        getContextUsage: Effect.tryPromise({
+          try: () => queryRuntime.getContextUsage({ detail: "summary" }),
+          catch: (cause) => queryRunnerError(cause, "getContextUsage"),
+        }),
         readMcpResource: ({ server, uri }) =>
           Effect.tryPromise({
             try: () => queryRuntime.readMcpResource(server, uri),
@@ -2731,6 +2747,18 @@ export function makeClaudeQueryOptions(input: {
         } as ClaudeSdkSettings);
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
   const agentFeedback = input.mcpServers === undefined ? "off" : (input.agentFeedback ?? "off");
+  const t3Instructions =
+    buildRuntimeInstructions({
+      harness: "Claude Code",
+      agentFeedback,
+      runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
+    }) +
+    (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
+      ? ""
+      : T3_CODE_ORCHESTRATION_INSTRUCTIONS +
+        CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
+        CLAUDE_SEND_TO_USER_INSTRUCTIONS +
+        (deviceInstructions ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n` : ""));
   const styledQuerySettings =
     input.outputStyle === undefined || typeof effectiveQuerySettings === "string"
       ? effectiveQuerySettings
@@ -2788,19 +2816,7 @@ export function makeClaudeQueryOptions(input: {
       type: "preset" as const,
       preset: "claude_code" as const,
       append: [
-        buildRuntimeInstructions({
-          harness: "Claude Code",
-          agentFeedback,
-          runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
-        }) +
-          (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
-            ? ""
-            : T3_CODE_ORCHESTRATION_INSTRUCTIONS +
-              CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
-              CLAUDE_SEND_TO_USER_INSTRUCTIONS +
-              (deviceInstructions
-                ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
-                : "")),
+        t3Instructions,
         ...launchAppendSystemPrompt,
         ...(input.instructions?.mode === "append" ? [input.instructions.text] : []),
       ].join("\n\n"),
@@ -2828,7 +2844,10 @@ export function makeClaudeQueryOptions(input: {
   ];
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
-  return input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+  return recordClaudeSystemPromptText(
+    input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd },
+    { t3: t3Instructions, preset: input.instructions?.text },
+  );
 }
 
 /** Replace swaps Claude Code's base prompt; T3's block still follows, or T3's tools go unexplained. */
@@ -5915,6 +5934,8 @@ interface ClaudeLiveQueryContext {
   // Root messages this process streamed; what it holds beyond the history it resumed.
   readonly emittedMessageUuids: Set<string>;
   transcriptPath: string | undefined;
+  // Instructions apply only when a process opens, so its own sizes describe what it holds.
+  readonly systemPromptTokens: ClaudeSystemPromptTokens;
 }
 
 interface ActiveClaudeToolCall {
@@ -14660,6 +14681,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               hostPlatform,
             ),
             emittedMessageUuids: new Set(),
+            systemPromptTokens: claudeSystemPromptTokens(queryOptions),
             transcriptPath: undefined,
           };
           // One step, so the replaced process cannot exit between the install and the handoff.
@@ -15705,6 +15727,28 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             return phase === undefined ? session : { ...session, startupPhase: phase };
           },
           getModelContextWindow: (selection) => claudeContextWindow(selection) ?? undefined,
+          readContextUsage: Effect.fn("ClaudeAdapterV2.readContextUsage")(function* ({
+            providerThread,
+          }) {
+            const liveQuery = yield* liveQueryForThread(providerThread);
+            if (liveQuery.query.getContextUsage === undefined) {
+              return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+                driver: CLAUDE_PROVIDER,
+                detail: "This Claude session can't report its context usage.",
+              });
+            }
+            const report = yield* liveQuery.query.getContextUsage.pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: CLAUDE_PROVIDER,
+                    detail: "Claude couldn't report its context usage.",
+                    cause,
+                  }),
+              ),
+            );
+            return claudeContextUsage(report, liveQuery.systemPromptTokens);
+          }),
           events: Stream.fromEffectRepeat(Queue.take(events)),
           backgroundTasksEndWithProcess: true,
           hasPendingBackgroundWork: Effect.gen(function* () {
