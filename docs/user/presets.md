@@ -9,6 +9,7 @@ Open **Settings → Providers → Presets → Add preset**. Presets are stored p
 - **Instructions** are either added after the provider's own system prompt (**Append**) or used in its place (**Replace**). Write them in the preset or point at a file; a relative path starts at the thread's folder and `~` is your home folder.
 - **Permissions** can be left as **Keep the thread's** so the preset does not change them.
 - **Output style** (Claude only) takes a built-in style such as `Explanatory` or `Learning`, or the name of one in `~/.claude/output-styles`.
+- **Tools** turn MCP servers and skills on or off for threads started on the preset. **Follow settings** leaves one as your settings have it.
 
 Options the preset's provider cannot use are disabled, with the reason beside them:
 
@@ -33,3 +34,5 @@ Set the preset new threads start on in **Settings → Threads → Preset**, or p
 - If an instructions file is missing, the thread does not start and the error names the path.
 - Picking a model directly keeps the thread's preset and its instructions. Choose **No preset** to drop them.
 - A preset whose account is different from the thread's switches it with your next message, as picking that model would.
+- Tool switches are copied into a thread when it starts on the preset. Switching the thread to another preset later keeps them.
+- To see what a preset's instructions and tools cost in context, open the thread's [Context tab](./context.md).
