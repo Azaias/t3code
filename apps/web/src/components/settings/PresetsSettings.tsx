@@ -74,23 +74,32 @@ export function PresetsSettings({
   const [removing, setRemoving] = useState<AgentPresetId | null>(null);
   const presets = sortedPresets(settings);
   const removingPreset = removing === null ? undefined : settings.agentPresets[removing];
+  const fallbackEntry =
+    entries.find((entry) => entry.isAvailable && entry.models.length > 0) ??
+    entries.find((entry) => entry.models.length > 0);
   const defaultSelection: ModelSelection | null =
     settings.defaultModelSelection ??
-    (entries[0]?.models[0]
-      ? createModelSelection(entries[0].instanceId, entries[0].models[0].slug)
+    (fallbackEntry?.models[0]
+      ? createModelSelection(fallbackEntry.instanceId, fallbackEntry.models[0].slug)
       : null);
 
   const describe = (preset: AgentPreset) => {
     const entry = entries.find(
       (candidate) => candidate.instanceId === preset.modelSelection.instanceId,
     );
+    const modelName =
+      entry?.models.find((model) => model.slug === preset.modelSelection.model)?.name ??
+      preset.modelSelection.model;
+    const capabilities = agentInstructionCapabilitiesForDriver(entry?.driverKind ?? "");
     const parts = [
-      entry ? `${entry.displayName} · ${preset.modelSelection.model}` : preset.modelSelection.model,
-      preset.instructionsMode === "append"
-        ? gt("Appends instructions")
-        : preset.instructionsMode === "replace"
-          ? gt("Replaces the system prompt")
-          : null,
+      entry ? `${entry.displayName} · ${modelName}` : modelName,
+      preset.instructionsMode === "none"
+        ? null
+        : !capabilities.append
+          ? gt("Instructions not sent")
+          : preset.instructionsMode === "replace" && capabilities.replace
+            ? gt("Replaces the system prompt")
+            : gt("Appends instructions"),
       preset.outputStyle ? gt("Style: {style}", { style: preset.outputStyle }) : null,
     ];
     return parts.filter(Boolean).join(" · ");
@@ -272,11 +281,13 @@ function PresetEditorDialog({
   const modeUnsupported =
     (preset.instructionsMode === "append" && !capabilities.append) ||
     (preset.instructionsMode === "replace" && !capabilities.replace);
-  const fileMissing =
+  const instructionsMissing =
     preset.instructionsMode !== "none" &&
-    preset.instructionsSource === "file" &&
-    preset.instructionsFile.trim().length === 0;
-  const canSave = preset.name.trim().length > 0 && !fileMissing;
+    (preset.instructionsSource === "file"
+      ? preset.instructionsFile
+      : preset.instructionsText
+    ).trim().length === 0;
+  const canSave = preset.name.trim().length > 0 && !instructionsMissing;
   const modeLabels: Record<AgentPresetInstructionsMode, string> = {
     none: gt("None"),
     append: gt("Append to the system prompt"),

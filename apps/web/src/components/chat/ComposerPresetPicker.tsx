@@ -25,6 +25,7 @@ import {
   MenuPopup,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuRadioItemIndicator,
   MenuTrigger,
 } from "../ui/menu";
 import { toastManager } from "../ui/toast";
@@ -81,6 +82,10 @@ export function ComposerPresetPicker(props: {
       ? draftChoice
       : (defaultPresetIdForProject(settings, draftProjectId) ?? null);
   const active = presetById(settings, activeId);
+  const defaultId = defaultPresetIdForProject(
+    settings,
+    isServerThread ? shell.projectId : draftProjectId,
+  );
 
   const pick = (presetId: AgentPresetId | null) => {
     const preset = presetById(settings, presetId);
@@ -127,9 +132,15 @@ export function ComposerPresetPicker(props: {
         }
         data-composer-preset-picker
       >
-        <BookmarkIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        {active?.icon ? (
+          <span className="shrink-0" aria-hidden="true">
+            {active.icon}
+          </span>
+        ) : (
+          <BookmarkIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        )}
         <span className="max-w-32 truncate" data-composer-control-label>
-          {active ? `${active.icon ? `${active.icon} ` : ""}${active.name}` : <T>Preset</T>}
+          {active ? active.name : <T>Preset</T>}
         </span>
       </MenuTrigger>
       <MenuPopup align="start" side="top" {...menuProps}>
@@ -142,13 +153,26 @@ export function ComposerPresetPicker(props: {
             onValueChange={(value) => pick(value === NO_PRESET ? null : (value as AgentPresetId))}
           >
             <MenuRadioItem value={NO_PRESET} closeOnClick>
-              <T>No preset</T>
+              <span className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 truncate">
+                  <T>No preset</T>
+                </span>
+                <MenuRadioItemIndicator />
+              </span>
             </MenuRadioItem>
             {presets.map(([id, preset]) => (
               <MenuRadioItem key={id} value={id} closeOnClick>
-                <span className="min-w-0 truncate">
-                  {preset.icon ? `${preset.icon} ` : ""}
-                  {preset.name}
+                <span className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate">
+                    {preset.icon ? `${preset.icon} ` : ""}
+                    {preset.name}
+                  </span>
+                  {id === defaultId ? (
+                    <span className="text-muted-foreground/70 text-xs">
+                      {gt("Default", { $context: "marks the default option" })}
+                    </span>
+                  ) : null}
+                  <MenuRadioItemIndicator />
                 </span>
               </MenuRadioItem>
             ))}
